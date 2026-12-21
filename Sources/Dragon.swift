@@ -27,23 +27,14 @@ private extension PetPose {
         case .idle: return "正在陪你办公"
         case .yawn: return "打个哈欠，准备活动一下"
         case .celebration: return "打卡成功"
-        case .activity(let move, _): return move.rawValue
+        case .activity(let move, _, _): return move.rawValue
         }
     }
 
     var period: Double {
         if self == .yawn || self == .celebration { return 3 }
-        switch move {
-        case nil: return 4.8
-        case .march: return 6 / 1.4
-        case .knees, .leg, .turn, .hip, .back: return 2 / 0.55
-        case .toe, .heel: return 2
-        case .squat: return 4
-        case .ankle: return 2 * .pi / 0.78
-        case .wrist: return 2 * .pi / 0.7
-        case .stand: return 7
-        default: return 3.6
-        }
+        if case .activity(.pelvic, _, let cycle?) = self { return cycle }
+        return move?.period ?? 4.8
     }
 }
 
@@ -118,7 +109,10 @@ private struct DragonLoop: NSViewRepresentable {
         if intro > 0 { result.append(clip(start: 0, duration: intro, repeats: false)) }
         result.append(clip(start: intro, duration: pose.period, repeats: true))
         var start = CACurrentMediaTime()
-        if case .activity(_, let date?) = pose { start -= Date().timeIntervalSince(date) }
+        if case .activity(_, let date?, let cycle) = pose {
+            start -= Date().timeIntervalSince(date)
+            if let cycle { result.last?.duration = cycle }
+        }
         for clip in result { clip.beginTime += start }
         Self.cached = (pose, result)
         return result
@@ -143,7 +137,7 @@ private struct Artist {
     let pose: PetPose
     let t: Double
     var move: Move? { pose.move }
-    var phase: Double { (t / pose.period).truncatingRemainder(dividingBy: 1) }
+    var phase: Double { move == .pelvic ? 0 : (t / pose.period).truncatingRemainder(dividingBy: 1) }
     let ink = Color(rgb: 0x3e5254)
     let honey = Color(rgb: 0xffb436)
     let orange = Color(rgb: 0xf48b2b)
@@ -202,7 +196,7 @@ private struct Artist {
         let d = expression
         let bounce = sin(4 * .pi * phase)
         let step = move == .march ? sin(6 * .pi * phase) : sin(t * .pi * 0.55)
-        let up = wave(3.6)
+        let up = move == .pelvic ? 0 : wave(3.6)
         let sit: Double
         switch move {
         case .stand: sit = 1 - min(1, t/1.5)
@@ -229,7 +223,7 @@ private struct Artist {
         g.translateBy(x: dx, y: y)
         let lower = g
         let inFront = move == .leg || move == .knees || move == .ankle || move == .march || move == .heel || move == .wall
-        if !inFront { feet(y: pose == .celebration ? 0 : y, step: step, sit: sit) }
+        if !inFront { feet(y: pose == .celebration ? 0 : y, step: move == .pelvic ? 0 : step, sit: sit) }
         g.translateBy(x: 120, y: 176)
         g.rotate(by: .degrees(lean))
         g.translateBy(x: -120, y: -176)
@@ -258,10 +252,21 @@ private struct Artist {
         default: break
         }
         g = world
-        if move == .core || move == .squeeze || move == .shoulder {
+        if move == .pelvic {
+            let stage = PelvicPhase.phases.first { $0.period == pose.period }
+            let hold = stage?.hold ?? pose.period / 2
+            let lift = smooth(min(t, hold - t) / min(0.1, hold/3))
+            let color = Color(rgb: stage?.color ?? 0x13715d)
+            glow(120, 197, 37, 23, color.opacity(0.16 + 0.55*lift))
+            let h = 205 - 14*lift
+            let arrow = Path(107, h) { $0.line(120, h-10*lift); $0.line(133, h) }
+            line(arrow, 10, .white)
+            line(arrow, 5, color)
+        }
+        if move == .core || move == .shoulder {
             for s in [-1.0, 1.0] {
                 let x = 120 + s * (83 - up*14)
-                let h = move == .shoulder ? 155.0 : move == .squeeze ? 199 : 176
+                let h = move == .shoulder ? 155.0 : 176
                 let marks = Path(x+s*9, h-7) { $0.line(x, h); $0.line(x+s*9, h+7) }
                 line(marks, 6, .white)
                 line(marks, 3, Color(rgb: 0x187d72))
@@ -270,7 +275,7 @@ private struct Artist {
     }
 
     func torso(sit: Double, up: Double, breath: Double) {
-        let tuck = move == .core || move == .squeeze ? 6*up : breath
+        let tuck = move == .core ? 6*up : breath
         let low = 204 - 17*sit
         let shape = Path(120, 91) {
             $0.c(87, 91, 70, 102, 71, 135)
@@ -332,7 +337,7 @@ private struct Artist {
         case .celebration:
             tilt = 11*d + 2*bounce
             rise = 2 - 5*d - 1.2*bounce
-        case .activity(let move, _):
+        case .activity(let move, _, _):
             switch move {
             case .reach:
                 tilt = 3*cycle
@@ -401,7 +406,7 @@ private struct Artist {
                 let swap = tanh(sin(t*0.7)*4)
                 hx = 120+swap*42+9*s; hy = 144+8*s
                 ey = 168; ex = 120+s*31+swap*35; angle = swap*60
-            case .core, .squeeze, .wall, .squat:
+            case .core, .wall, .squat, .pelvic:
                 hx = 120+s*(19-up*6); hy = move == .squat ? 146 : 158
                 ey = 167; angle = -s*92
             case .push:
@@ -449,7 +454,7 @@ private extension Artist {
         case .idle: return .peek
         case .yawn: return .sleepy
         case .celebration: return .wink
-        case .activity(let move, _):
+        case .activity(let move, _, _):
             switch move {
             case .drink: return .sip
             case .reach, .open, .shrug, .shoulder, .wrist: return .happy

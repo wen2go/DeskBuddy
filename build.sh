@@ -4,11 +4,11 @@ cd "$(dirname "$0")"
 app="工位搭子.app"
 mkdir -p .build "$app/Contents/MacOS" "$app/Contents/Resources"
 flags=(-parse-as-library -module-cache-path "$PWD/.build/ModuleCache" -swift-version 5)
-swiftc "${flags[@]}" Sources/Reminders.swift Tests/Checks.swift -o .build/checks
+swiftc "${flags[@]}" Sources/Reminders.swift Sources/Practice.swift Sources/PetLayout.swift Tests/Checks.swift -o .build/checks
 .build/checks
 icon="$app/Contents/Resources/Buddy.icns"
 if [[ ! -s "$icon" || Assets/Nailoong.png -nt "$icon" || Tools/Icon.swift -nt "$icon" ]]; then
-    swiftc "${flags[@]}" -target "$(uname -m)-apple-macos13.0" Sources/Reminders.swift Sources/Dragon.swift Tools/Icon.swift -o .build/icon
+    swiftc "${flags[@]}" -target "$(uname -m)-apple-macos13.0" Sources/Reminders.swift Sources/Practice.swift Sources/Dragon.swift Tools/Icon.swift -o .build/icon
     .build/icon
     iconutil -c icns .build/Buddy.iconset -o "$icon"
 fi

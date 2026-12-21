@@ -26,7 +26,7 @@ private final class PetHost: FirstClick<Pet> {
     override func mouseDown(with event: NSEvent) {
         dragged = false
         start = NSEvent.mouseLocation
-        origin = window?.frame.origin ?? .zero
+        origin = PetLayout.anchor(of: window?.frame ?? .zero)
     }
     override func mouseDragged(with event: NSEvent) {
         let mouse = NSEvent.mouseLocation
@@ -37,7 +37,9 @@ private final class PetHost: FirstClick<Pet> {
     }
     override func mouseUp(with event: NSEvent) {
         if dragged, let window {
-            UserDefaults.standard.set(NSStringFromPoint(window.frame.origin), forKey: "petPosition")
+            // Keep the full-size origin in preferences, even when dragging the mini pet.
+            let origin = NSPoint(x: window.frame.midX - PetLayout.fullSide/2, y: window.frame.minY)
+            UserDefaults.standard.set(NSStringFromPoint(origin), forKey: "petPosition")
         } else { open() }
     }
     override func rightMouseDown(with event: NSEvent) {
@@ -81,6 +83,14 @@ final class Desktop: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         let root = NSMenuItem()
         root.submenu = appMenu
         main.addItem(root)
+        let edit = NSMenuItem()
+        let commands = NSMenu(title: "编辑")
+        commands.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        commands.addItem(withTitle: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        commands.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        commands.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.submenu = commands
+        main.addItem(edit)
         NSApp.mainMenu = main
 
         let menu = NSMenu()
@@ -108,12 +118,11 @@ final class Desktop: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         host.toolTip = "奶龙 · 单击打开，拖动换位置，右键更多操作"
         host.open = { [weak self] in self?.openPanel() }
         host.move = { [weak self] point in self?.place(point) }
-        pet = panel(host, size: NSSize(width: 148, height: 148))
+        pet = panel(host, size: NSSize(width: PetLayout.fullSide, height: PetLayout.fullSide))
         pet.hasShadow = false
-        bubble = panel(FirstClick(rootView: ReminderCard(model: model)), size: NSSize(width: 284, height: 156))
+        bubble = panel(FirstClick(rootView: ReminderCard(model: model)), size: ReminderCard.size)
         bubble.hasShadow = true
-        let point = UserDefaults.standard.string(forKey: "petPosition").map { NSPointFromString($0) }
-        place(point)
+        placeAtSavedPosition()
         observer = model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.sync() }
         NotificationCenter.default.addObserver(self, selector: #selector(updateTime),
             name: NSWindow.didChangeOcclusionStateNotification, object: dashboard)
@@ -130,32 +139,38 @@ final class Desktop: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
 
     @objc private func updateTime(_ sender: Any? = nil) { model.tick(Date()) }
     @objc private func woke(_ notification: Notification) { model.tick(Date(), wake: true) }
-    @objc private func displayChanged(_ notification: Notification) { place(pet.frame.origin) }
+    @objc private func displayChanged(_ notification: Notification) { placeAtSavedPosition() }
+
+    private func placeAtSavedPosition() {
+        let point = UserDefaults.standard.string(forKey: "petPosition").map { value in
+            let origin = NSPointFromString(value)
+            return NSPoint(x: origin.x + PetLayout.fullSide/2, y: origin.y)
+        }
+        place(point)
+    }
 
     private func place(_ point: NSPoint?) {
         guard let main = NSScreen.main else { return }
-        let size = pet.frame.size
-        let screen = point.flatMap { p in
-            NSScreen.screens.first { $0.frame.contains(NSPoint(x: p.x+size.width/2, y: p.y+size.height/2)) }
-        }
+        let screen = point.flatMap { p in NSScreen.screens.first { $0.frame.contains(p) } }
         let visible = (screen ?? main).visibleFrame.insetBy(dx: 6, dy: 6)
-        let fallback = NSPoint(x: visible.maxX-size.width-18, y: visible.minY+10)
-        let p = screen == nil ? fallback : (point ?? fallback)
-        let x = min(max(visible.minX, p.x), visible.maxX-size.width)
-        let y = min(max(visible.minY, p.y), visible.maxY-size.height)
-        pet.setFrameOrigin(NSPoint(x: x, y: y))
-        let card = bubble.frame.size
-        let bx = min(max(visible.minX, x+(size.width-card.width)/2), visible.maxX-card.width)
-        let by = y + size.height + card.height <= visible.maxY ? y + size.height : y - card.height
-        bubble.setFrameOrigin(.init(x: bx, y: by))
+        let layout = PetLayout(anchor: screen == nil ? nil : point, side: pet.frame.width,
+                               card: bubble.frame.size, visible: visible)
+        pet.setFrameOrigin(layout.pet)
+        bubble.setFrameOrigin(layout.bubble)
     }
 
     private func sync() {
+        let side = PetLayout.side(at: model.petPercent)
+        if side > 0 && pet.frame.width != side {
+            pet.setContentSize(NSSize(width: side, height: side))
+            placeAtSavedPosition()
+        }
         if model.showPet != pet.isVisible {
             if model.showPet { pet.orderFrontRegardless() } else { pet.orderOut(nil) }
         }
-        if (model.active != nil) != bubble.isVisible {
-            if model.active != nil { bubble.orderFrontRegardless() } else { bubble.orderOut(nil) }
+        let showCard = model.active != nil || model.preparing != nil
+        if showCard != bubble.isVisible {
+            if showCard { bubble.orderFrontRegardless() } else { bubble.orderOut(nil) }
         }
 
         let date = model.nextTick(panelVisible: dashboard.occlusionState.contains(.visible))
@@ -163,7 +178,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         timer?.invalidate()
         let tick = Timer(fireAt: date, interval: 0, target: self, selector: #selector(updateTime),
                          userInfo: nil, repeats: false)
-        tick.tolerance = 0.1
+        tick.tolerance = model.active?.activity.pelvicTraining == true ? 0.01 : 0.1
         RunLoop.main.add(tick, forMode: .common)
         timer = tick
     }
@@ -188,7 +203,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
     @objc private func visibility() { model.hideIdle(!model.prefs.hideIdle) }
     @objc private func demo(_ item: NSMenuItem) {
         updateTime()
-        if let kind = item.representedObject as? Kind { model.start(model.planned(kind)) }
+        if let kind = item.representedObject as? Slot, model.slots.contains(kind), let activity = model.planned(kind) { model.start(activity, preparingAt: model.now) }
     }
     @objc private func complete() { model.finish(.done) }
     @objc private func later() { model.finish(.later) }
@@ -208,12 +223,14 @@ final class Desktop: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         item("打开工位搭子", #selector(openPanel))
         menu.addItem(.separator())
         if let s = model.active {
-            item("完成 · " + s.move.rawValue, #selector(complete))
-            if !model.quiet && !model.prefs.off.contains(s.move.kind) { item("5 分钟后再提醒", #selector(later)) }
+            item("完成 · " + s.activity.name, #selector(complete))
+            if model.canSnooze { item("5 分钟后再提醒", #selector(later)) }
             item("跳过本次", #selector(skip))
         } else {
-            for kind in Kind.allCases {
-                item("现在 · " + model.planned(kind).rawValue, #selector(demo(_:))).representedObject = kind
+            for kind in model.slots {
+                if let activity = model.planned(kind) {
+                    item("现在 · " + activity.name, #selector(demo(_:))).representedObject = kind
+                }
             }
         }
         menu.addItem(.separator())
