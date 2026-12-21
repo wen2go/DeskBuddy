@@ -2,3 +2,17 @@
 .build/
 *.app/
 *.zip
+
+Windows/bin/
+Windows/obj/
+/dist/
+HarmonyOS/.hvigor/
+HarmonyOS/.idea/
+HarmonyOS/local.properties
+HarmonyOS/**/build/
+HarmonyOS/**/oh_modules/
+HarmonyOS/**/*.p12
+HarmonyOS/**/*.p7b
+HarmonyOS/**/*.cer
+Tests/Windows/bin/
+Tests/Windows/obj/

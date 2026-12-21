@@ -1,0 +1,328 @@
+{
+  "items" : [
+    {
+      "duration" : 30,
+      "id" : "reach",
+      "intro" : 0,
+      "name" : "伸个懒腰",
+      "period" : 3.6000000000000001,
+      "seated" : false,
+      "steps" : [
+        "双手上伸",
+        "放松落下"
+      ],
+      "tip" : "站稳，双手向上伸，放松肩膀再落下。"
+    },
+    {
+      "duration" : 30,
+      "id" : "shrug",
+      "intro" : 0,
+      "name" : "耸肩放松",
+      "period" : 3.6000000000000001,
+      "seated" : true,
+      "steps" : [
+        "向上耸肩",
+        "慢慢放松"
+      ],
+      "tip" : "双肩向耳朵靠近，停一下，再慢慢放松。"
+    },
+    {
+      "duration" : 30,
+      "id" : "knees",
+      "intro" : 0,
+      "name" : "坐姿抬膝",
+      "period" : 3.6363636363636362,
+      "seated" : true,
+      "steps" : [
+        "抬右膝",
+        "换左膝"
+      ],
+      "tip" : "坐直，左右膝盖交替抬起，慢慢放下。"
+    },
+    {
+      "duration" : 30,
+      "id" : "open",
+      "intro" : 0,
+      "name" : "扩胸伸展",
+      "period" : 3.6000000000000001,
+      "seated" : true,
+      "steps" : [
+        "双臂打开",
+        "缓慢收回"
+      ],
+      "tip" : "坐直，手臂向两侧打开，轻轻挺胸。"
+    },
+    {
+      "duration" : 30,
+      "id" : "toe",
+      "intro" : 0,
+      "name" : "站立提踵",
+      "period" : 2,
+      "seated" : false,
+      "steps" : [
+        "提起脚跟",
+        "轻轻落下"
+      ],
+      "tip" : "扶稳桌边，双脚跟慢慢抬起、落下。"
+    },
+    {
+      "duration" : 30,
+      "id" : "chin",
+      "intro" : 0,
+      "name" : "收下巴",
+      "period" : 3.6000000000000001,
+      "seated" : true,
+      "steps" : [
+        "下巴后收",
+        "放松回正"
+      ],
+      "tip" : "平视前方，下巴水平向后收，再放松。"
+    },
+    {
+      "duration" : 30,
+      "id" : "wrist",
+      "intro" : 0,
+      "name" : "手腕拉伸",
+      "period" : 8.9759790102565518,
+      "seated" : true,
+      "steps" : [
+        "伸直一侧手臂",
+        "换另一侧"
+      ],
+      "tip" : "伸直手臂，另一手轻拉手掌，左右换边。"
+    },
+    {
+      "duration" : 30,
+      "id" : "march",
+      "intro" : 0,
+      "name" : "原地踏步",
+      "period" : 4.2857142857142856,
+      "seated" : false,
+      "steps" : [
+        "迈右脚",
+        "迈左脚"
+      ],
+      "tip" : "站稳后交替抬膝，轻轻落脚，自然摆臂。"
+    },
+    {
+      "duration" : 30,
+      "id" : "shoulder",
+      "intro" : 0,
+      "name" : "肩胛后缩",
+      "period" : 3.6000000000000001,
+      "seated" : true,
+      "steps" : [
+        "肩胛后收",
+        "放松肩背"
+      ],
+      "tip" : "屈肘，肩胛骨向后下方轻收，再放松。"
+    },
+    {
+      "duration" : 30,
+      "id" : "leg",
+      "intro" : 0,
+      "name" : "坐姿伸腿",
+      "period" : 3.6363636363636362,
+      "seated" : true,
+      "steps" : [
+        "伸直右腿",
+        "换左腿"
+      ],
+      "tip" : "坐稳，缓慢伸直一条腿再放下，左右交替。"
+    },
+    {
+      "duration" : 30,
+      "id" : "turn",
+      "intro" : 0,
+      "name" : "左右转头",
+      "period" : 3.6363636363636362,
+      "seated" : true,
+      "steps" : [
+        "向右转头",
+        "向左转头"
+      ],
+      "tip" : "肩膀放松，慢慢左右转头，别转到痛。"
+    },
+    {
+      "duration" : 30,
+      "id" : "squat",
+      "intro" : 0,
+      "name" : "椅子坐立",
+      "period" : 4,
+      "seated" : false,
+      "steps" : [
+        "慢慢起身",
+        "缓缓坐下"
+      ],
+      "tip" : "换稳固无轮椅，双脚踩实，慢慢站起坐下。"
+    },
+    {
+      "duration" : 30,
+      "id" : "ankle",
+      "intro" : 0,
+      "name" : "脚踝绕环",
+      "period" : 8.0553657784353661,
+      "seated" : true,
+      "steps" : [
+        "右脚绕环",
+        "左脚绕环"
+      ],
+      "tip" : "坐稳抬脚，脚尖缓慢画圈，换脚换方向。"
+    },
+    {
+      "duration" : 30,
+      "id" : "hip",
+      "intro" : 0,
+      "name" : "站立侧抬腿",
+      "period" : 3.6363636363636362,
+      "seated" : false,
+      "steps" : [
+        "右腿侧抬",
+        "左腿侧抬"
+      ],
+      "tip" : "扶稳桌边，一条腿向侧面抬起，左右交替。"
+    },
+    {
+      "duration" : 30,
+      "id" : "heel",
+      "intro" : 0,
+      "name" : "坐姿提踵",
+      "period" : 2,
+      "seated" : true,
+      "steps" : [
+        "提起脚跟",
+        "轻轻落下"
+      ],
+      "tip" : "坐稳，前脚掌踩地，慢慢抬起再放下脚跟。"
+    },
+    {
+      "duration" : 30,
+      "id" : "core",
+      "intro" : 0,
+      "name" : "收紧核心",
+      "period" : 3.6000000000000001,
+      "seated" : true,
+      "steps" : [
+        "轻收腹部",
+        "慢慢放松"
+      ],
+      "tip" : "坐直，轻收腹部，保持自然呼吸，再放松。"
+    },
+    {
+      "duration" : 30,
+      "id" : "push",
+      "intro" : 0,
+      "name" : "靠墙俯卧撑",
+      "period" : 3.6000000000000001,
+      "seated" : false,
+      "steps" : [
+        "屈肘靠近",
+        "推墙回正"
+      ],
+      "tip" : "双掌扶墙，身体挺直，缓慢屈肘再推回。"
+    },
+    {
+      "duration" : 90,
+      "id" : "pelvic",
+      "intro" : 0,
+      "name" : "提肛训练",
+      "period" : 3.6000000000000001,
+      "seated" : true,
+      "steps" : [
+        "轻轻上提",
+        "充分放松"
+      ],
+      "tip" : "坐稳，上身不动，臀腿放松。呼气时轻轻向上提，吸气时放松。"
+    },
+    {
+      "duration" : 30,
+      "id" : "back",
+      "intro" : 0,
+      "name" : "站立后抬腿",
+      "period" : 3.6363636363636362,
+      "seated" : false,
+      "steps" : [
+        "右腿后抬",
+        "左腿后抬"
+      ],
+      "tip" : "扶稳桌边，直腿小幅向后抬，别塌腰，换边。"
+    },
+    {
+      "duration" : 20,
+      "id" : "wall",
+      "intro" : 1.8,
+      "name" : "靠墙静蹲",
+      "period" : 3.6000000000000001,
+      "seated" : false,
+      "steps" : [
+        "背部贴墙",
+        "保持姿势",
+        "准备起身"
+      ],
+      "tip" : "背贴墙，双脚向前，屈膝到舒适高度停留。"
+    },
+    {
+      "duration" : 20,
+      "id" : "drink",
+      "intro" : 0,
+      "name" : "喝口水吧",
+      "period" : 3.6000000000000001,
+      "seated" : true,
+      "steps" : [
+        "拿起水杯",
+        "小口慢饮",
+        "放下水杯"
+      ],
+      "tip" : "放下鼠标，按口渴程度，慢慢喝几口水。"
+    },
+    {
+      "duration" : 60,
+      "id" : "stand",
+      "intro" : 1.5,
+      "name" : "起来站一会儿",
+      "period" : 7,
+      "seated" : false,
+      "steps" : [
+        "慢慢站起",
+        "站稳放松",
+        "准备结束"
+      ],
+      "tip" : "双脚踩稳，离开椅子站一站，也可以走几步。"
+    }
+  ],
+  "stages" : [
+    {
+      "color" : "#13715d",
+      "count" : 15,
+      "cue" : "轻提并保持",
+      "first" : 1,
+      "hint" : "轻提 1 秒，放松 1 秒。\n上身保持不动，自然呼吸。",
+      "hold" : 1,
+      "id" : "pelvic0",
+      "name" : "慢收",
+      "period" : 2
+    },
+    {
+      "color" : "#6054b4",
+      "count" : 25,
+      "cue" : "快速上提",
+      "first" : 33,
+      "hint" : "轻提 0.5 秒，放松 0.7 秒。\n自然呼吸，跟不上可以跳拍。",
+      "hold" : 0.5,
+      "id" : "pelvic1",
+      "name" : "快提",
+      "period" : 1.2
+    },
+    {
+      "color" : "#a85b19",
+      "count" : 10,
+      "cue" : "上提保持住",
+      "first" : 65,
+      "hint" : "保持 1.5 秒，放松 1 秒。\n臀腿放松，不要憋气。",
+      "hold" : 1.5,
+      "id" : "pelvic2",
+      "name" : "保持",
+      "period" : 2.5
+    }
+  ]
+}
