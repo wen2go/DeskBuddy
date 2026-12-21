@@ -65,6 +65,16 @@ struct Session: Hashable {
     }
 }
 
+enum PetPose: Hashable {
+    case idle, yawn, celebration
+    case activity(Move, start: Date? = nil)
+
+    var move: Move? {
+        if case let .activity(move, _) = self { return move }
+        return nil
+    }
+}
+
 final class Reminders: ObservableObject {
     struct Preferences: Codable {
         var minutes: [Kind: Int] = [.exercise: 45, .water: 50, .stand: 60]
@@ -87,6 +97,7 @@ final class Reminders: ObservableObject {
     private var due: [Kind: Date] = [:]
     private var availableAt = Date.distantPast
     private var retry: [Kind: Move] = [:]
+    private var celebrationUntil: Date?
 
     init(store: UserDefaults = .standard, at date: Date = Date()) {
         self.store = store
@@ -102,7 +113,17 @@ final class Reminders: ObservableObject {
         return prefs.workOnly && (c.isDateInWeekend(now) || !(9..<18).contains(c.component(.hour, from: now)))
     }
     var quiet: Bool { paused || offHours }
-    var showPet: Bool { active != nil || (!prefs.hideIdle && !quiet) }
+    private var yawnDate: Date? {
+        guard active == nil, let kind = next, kind != .water else { return nil }
+        return nextDate?.addingTimeInterval(-3)
+    }
+    var pose: PetPose {
+        if let active { return .activity(active.move, start: active.start) }
+        if let end = celebrationUntil, now < end { return .celebration }
+        if let start = yawnDate, start <= now { return .yawn }
+        return .idle
+    }
+    var showPet: Bool { pose != .idle || (!prefs.hideIdle && !quiet) }
     var next: Kind? {
         guard !quiet else { return nil }
         return Kind.allCases.filter { due[$0] != nil }.min { due[$0]! < due[$1]! }
@@ -112,11 +133,15 @@ final class Reminders: ObservableObject {
         return max(availableAt, date)
     }
     func nextTick(panelVisible: Bool) -> Date {
-        if active != nil || panelVisible { return now.addingTimeInterval(1) }
+        if active != nil { return now.addingTimeInterval(1) }
         // Work hours change on the hour. Otherwise only midnight resets the daily counts.
         let unit: Calendar.Component = prefs.workOnly ? .hour : .day
         let boundary = Calendar.current.dateInterval(of: unit, for: now)?.end ?? now.addingTimeInterval(60)
-        return min(boundary, nextDate ?? .distantFuture, prefs.pauseUntil ?? .distantFuture)
+        var update = panelVisible ? now.addingTimeInterval(1) : boundary
+        for case let date? in [nextDate, yawnDate, celebrationUntil, prefs.pauseUntil] where date > now {
+            update = min(update, date)
+        }
+        return update
     }
     func planned(_ kind: Kind) -> Move {
         if let queued = retry[kind] { return queued }
@@ -132,6 +157,7 @@ final class Reminders: ObservableObject {
     }
     private func reset() {
         active = nil
+        celebrationUntil = nil
         availableAt = .distantPast
         Kind.allCases.forEach(schedule)
     }
@@ -173,6 +199,7 @@ final class Reminders: ObservableObject {
     }
     func start(_ move: Move) {
         if active != nil { finish(.skip) }
+        celebrationUntil = nil
         active = Session(move: move, start: now)
         let kind = move.kind
         if kind == .exercise && retry[kind] != move, let index = Move.exercises.firstIndex(of: move) {
@@ -185,7 +212,10 @@ final class Reminders: ObservableObject {
         guard let session = active else { return }
         let kind = session.move.kind
         active = nil
-        if result == .done { prefs.completed[kind, default: 0] += 1 }
+        if result == .done {
+            prefs.completed[kind, default: 0] += 1
+            celebrationUntil = now.addingTimeInterval(3)
+        }
         // Keep original deadlines for fair ordering when several reminders are overdue.
         availableAt = now.addingTimeInterval(prefs.minutes.values.contains(1) ? 15 : 90)
         schedule(kind)

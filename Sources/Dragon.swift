@@ -21,6 +21,32 @@ private extension Path {
     }
 }
 
+private extension PetPose {
+    var label: String {
+        switch self {
+        case .idle: return "正在陪你办公"
+        case .yawn: return "打个哈欠，准备活动一下"
+        case .celebration: return "打卡成功"
+        case .activity(let move, _): return move.rawValue
+        }
+    }
+
+    var period: Double {
+        if self == .yawn || self == .celebration { return 3 }
+        switch move {
+        case nil: return 4.8
+        case .march: return 6 / 1.4
+        case .knees, .leg, .turn, .hip, .back: return 2 / 0.55
+        case .toe, .heel: return 2
+        case .squat: return 4
+        case .ankle: return 2 * .pi / 0.78
+        case .wrist: return 2 * .pi / 0.7
+        case .stand: return 7
+        default: return 3.6
+        }
+    }
+}
+
 struct Dragon: View {
     static let artwork: Image = {
         let url = Bundle.main.url(forResource: "Nailoong", withExtension: "png")
@@ -29,7 +55,7 @@ struct Dragon: View {
         return Image(nsImage: source).renderingMode(.original)
     }()
 
-    let move: Move?
+    let pose: PetPose
     let time: Double
 
     var body: some View {
@@ -37,61 +63,49 @@ struct Dragon: View {
             let scale = min(size.width, size.height) / 240
             context.translateBy(x: (size.width - 240 * scale) / 2, y: (size.height - 240 * scale) / 2)
             context.scaleBy(x: scale, y: scale)
-            var artist = Artist(g: context, move: move, t: time)
+            var artist = Artist(g: context, pose: pose, t: time)
             artist.draw()
         }
         .aspectRatio(1, contentMode: .fit)
-        .accessibilityLabel("奶龙，" + (move?.rawValue ?? "正在陪你办公"))
+        .accessibilityLabel("奶龙，" + pose.label)
     }
 }
 
 struct LiveDragon: View {
-    let session: Session?
+    let pose: PetPose
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
         if reduce {
-            Dragon(move: session?.move, time: 1.65)
+            Dragon(pose: pose, time: pose.period * 0.38)
         } else {
-            DragonLoop(session: session)
-                .id(session)
-                .accessibilityLabel("奶龙，" + (session?.move.rawValue ?? "正在陪你办公"))
+            DragonLoop(pose: pose)
+                .id(pose)
+                .accessibilityLabel("奶龙，" + pose.label)
         }
     }
 }
 
 private struct DragonLoop: NSViewRepresentable {
-    let session: Session?
+    let pose: PetPose
     // The pet and dashboard share just the current clip, not a copy per window or per exercise.
-    @MainActor private static var cached: (session: Session?, clips: [CAKeyframeAnimation])?
+    @MainActor private static var cached: (pose: PetPose, clips: [CAKeyframeAnimation])?
 
     @MainActor private func clips() -> [CAKeyframeAnimation] {
-        if let cached = Self.cached, cached.session == session { return cached.clips }
-        let move = session?.move
-        let period: Double
-        switch move {
-        case nil: period = 4.7
-        case .march: period = 2 / 1.4
-        case .knees, .leg, .turn, .hip, .back: period = 2 / 0.55
-        case .toe, .heel: period = 2
-        case .squat: period = 4
-        case .ankle: period = 2 * .pi / 0.78
-        case .wrist: period = 2 * .pi / 0.7
-        case .stand: period = 7
-        default: period = 3.6
-        }
+        if let cached = Self.cached, cached.pose == pose { return cached.clips }
+        let move = pose.move
         func clip(start: Double, duration: Double, repeats: Bool) -> CAKeyframeAnimation {
             let animation = CAKeyframeAnimation(keyPath: "contents")
             animation.beginTime = start
             animation.duration = duration
             animation.calculationMode = .discrete
             if repeats { animation.repeatCount = .infinity }
-            let count = move == nil ? 24 : min(48, Int(ceil(duration * 15)))
+            let count = pose == .idle ? 24 : min(48, Int(ceil(duration * 15)))
             let frames = (0..<count).compactMap { i -> CGImage? in
                 autoreleasepool {
                     let time = start + Double(i) * duration / Double(count)
-                    let pose = Dragon(move: move, time: time).frame(width: 240, height: 240)
-                    return ImageRenderer(content: pose).cgImage
+                    let frame = Dragon(pose: pose, time: time).frame(width: 240, height: 240)
+                    return ImageRenderer(content: frame).cgImage
                 }
             }
             assert(frames.count == count)
@@ -102,10 +116,11 @@ private struct DragonLoop: NSViewRepresentable {
         let intro = move == .stand ? 1.5 : move == .wall ? 1.8 : 0
         var result: [CAKeyframeAnimation] = []
         if intro > 0 { result.append(clip(start: 0, duration: intro, repeats: false)) }
-        result.append(clip(start: intro, duration: period, repeats: true))
-        let start = CACurrentMediaTime() - (session.map { Date().timeIntervalSince($0.start) } ?? 0)
+        result.append(clip(start: intro, duration: pose.period, repeats: true))
+        var start = CACurrentMediaTime()
+        if case .activity(_, let date?) = pose { start -= Date().timeIntervalSince(date) }
         for clip in result { clip.beginTime += start }
-        Self.cached = (session, result)
+        Self.cached = (pose, result)
         return result
     }
 
@@ -125,8 +140,10 @@ private struct DragonLoop: NSViewRepresentable {
 
 private struct Artist {
     var g: GraphicsContext
-    let move: Move?
+    let pose: PetPose
     let t: Double
+    var move: Move? { pose.move }
+    var phase: Double { (t / pose.period).truncatingRemainder(dividingBy: 1) }
     let ink = Color(rgb: 0x3e5254)
     let honey = Color(rgb: 0xffb436)
     let orange = Color(rgb: 0xf48b2b)
@@ -182,21 +199,23 @@ private struct Artist {
     }
 
     mutating func draw() {
-        let step = sin(t * .pi * (move == .march ? 1.4 : 0.55))
-        let up = wave(3.6), breath = sin(move == nil ? t * 2 * .pi / 4.7 : t * 2.1)
+        let d = expression
+        let bounce = sin(4 * .pi * phase)
+        let step = move == .march ? sin(6 * .pi * phase) : sin(t * .pi * 0.55)
+        let up = wave(3.6)
         let sit: Double
         switch move {
         case .stand: sit = 1 - min(1, t/1.5)
         case .squat: sit = 1 - wave(4)
         case .wall: sit = min(1, t/1.8)
-        default: sit = move?.seated == true ? 1 : 0
+        default: sit = pose == .yawn || move?.seated == true ? 1 : 0
         }
         let lift = move == .toe ? 10 * wave(2) : 0
         let lean = move == .push ? 19 * up : 0
-        let dx = move == .march ? 5*step : move == .wall ? -23*sit : move == .push ? -7 : 0
-        let y = 21*sit - lift + (move == .march ? 4*abs(step) : 0)
-        oval(116, 222, 73, 7, ink.opacity(0.14))
-        oval(117, 222, 49, 4, ink.opacity(0.12))
+        let dx = move == .march ? 2.5*step : move == .wall ? -23*sit : move == .push ? -7 : 0
+        let y = 21*sit - lift + (move == .march ? -3*abs(step) : pose == .celebration ? -3*beat*d : 0)
+        oval(118, 223, 72, 6, ink.opacity(0.12))
+        oval(118, 223, 43, 3, ink.opacity(0.13))
         if move == .wall || move == .push {
             let x = move == .wall ? 41.0 : 221.0
             rounded(x-6, 52, 12, 173, 6, Color(rgb: 0x649d9f))
@@ -210,22 +229,34 @@ private struct Artist {
         g.translateBy(x: dx, y: y)
         let lower = g
         let inFront = move == .leg || move == .knees || move == .ankle || move == .march || move == .heel || move == .wall
-        if !inFront { feet(y: y, step: step, sit: sit) }
+        if !inFront { feet(y: pose == .celebration ? 0 : y, step: step, sit: sit) }
         g.translateBy(x: 120, y: 176)
         g.rotate(by: .degrees(lean))
         g.translateBy(x: -120, y: -176)
         let upper = g
-        let raised = move == nil || move == .reach || move == .open || move == .shrug || move == .stand
-        if raised { arms(up: up, step: step) }
-        torso(sit: sit, up: up, breath: breath)
+        let raised = move == nil || move == .reach || move == .open || move == .shrug || move == .stand || move == .march
+        if raised && pose != .yawn { arms(up: up, step: step) }
+        torso(sit: sit, up: up, breath: 1.1*bounce)
         if inFront {
             g = lower
-            feet(y: y, step: step, sit: sit)
+            feet(y: move == .march ? 0 : y, step: step, sit: sit)
             g = upper
         }
-        head(breath: breath, up: up, step: step)
-        if move == .drink { cup(up: up) }
-        else if !raised { arms(up: up, step: step) }
+        head(up: up, step: step)
+        if pose == .yawn {
+            hand(-1, x: 70, y: 156-12*d, ex: 47, ey: 136, angle: -175)
+            glow(163-23*d, 157-54*d, 21, 23, Color(rgb: 0xc25700).opacity(0.55))
+            hand(1, x: 163-23*d, y: 150-54*d, ex: 190-7*d, ey: 153-12*d, angle: -19)
+        } else if move == .drink {
+            glow(128, 167-34*d, 36, 20, Color(rgb: 0xcb4f07).opacity(0.47))
+            cup(up: d*(1-0.023*bounce))
+        } else if !raised {
+            arms(up: up, step: step)
+        }
+        switch move {
+        case nil, .reach, .drink, .march, .stand: marks(d)
+        default: break
+        }
         g = world
         if move == .core || move == .squeeze || move == .shoulder {
             for s in [-1.0, 1.0] {
@@ -283,56 +314,42 @@ private struct Artist {
         }
     }
 
-    mutating func head(breath: Double, up: Double, step: Double) {
-        let saved = g
+    func head(up: Double, step: Double) {
+        var a = self
         let yaw = move == .turn ? step : move == .push ? 0.82 : move == .back ? -0.72 : move == .chin ? -0.8 : 0
-        let rise = move == .shrug ? 6*up : move == .reach ? -5*up : move == .drink ? 0 : 1.5*breath
-        let nod = move == .chin ? 12*up : 0
-        let tilt = move == .march ? 5*step : move == nil ? 2.8*breath : 0
-        g.translateBy(x: 120+13*yaw+nod, y: 67+rise)
-        g.rotate(by: .degrees(tilt+yaw*7))
-        g.scaleBy(x: 0.477*(1-0.1*abs(yaw)), y: 0.477)
-        g.translateBy(x: -278, y: -135)
-
-        // The upper silhouette uses the source alpha. The lower arc separates chin and shoulders.
-        let head = Path(164, 15) {
-            $0.line(398, 15); $0.line(398, 136); $0.line(388, 150)
-            $0.c(390, 205, 347, 245, 276, 245)
-            $0.c(213, 245, 170, 214, 170, 147)
-            $0.line(164, 15)
-        }
-        g.clip(to: head)
-        let texture = CGRect(x: 0, y: 0, width: 500, height: 500)
-        let blink = abs(t.truncatingRemainder(dividingBy: 4.7)-4.5) < 0.10
-        let shut = blink || (move == .drink && up > 0.84)
-        if shut || move == .turn || yaw != 0 {
-            // Moving features use a clean head surface so the original eyes never show through.
-            let face = Path(273, 25) {
-                $0.c(196, 25, 168, 73, 170, 147)
-                $0.c(170, 214, 213, 245, 276, 245)
-                $0.c(347, 245, 390, 205, 387, 157)
-                $0.c(374, 95, 367, 26, 273, 25)
+        let d = expression
+        let cycle = sin(2 * .pi * phase)
+        let bounce = sin(4 * .pi * phase)
+        var tilt = yaw*7, shift = 13*yaw, rise = 1.5*cycle
+        switch pose {
+        case .idle:
+            tilt = 8*gaze
+            shift = 3*gaze
+            rise = 1.7*bounce
+        case .yawn:
+            tilt = 6*d - 4*cycle
+            rise = 3*d + 2*cycle
+        case .celebration:
+            tilt = 11*d + 2*bounce
+            rise = 2 - 5*d - 1.2*bounce
+        case .activity(let move, _):
+            switch move {
+            case .reach:
+                tilt = 3*cycle
+                rise = -6*d - 1.2*beat
+            case .drink: rise = 1.4*(1-d) + 0.8*d*bounce
+            case .march:
+                tilt = 5*step - 5*d
+                shift = 2.6*step
+            case .shrug: rise = 6*up
+            case .chin: shift += 12*up
+            default: break
             }
-            volume(face, [Color(rgb: 0xfff396), Color(rgb: 0xffe061), Color(rgb: 0xffd04d),
-                          Color(rgb: 0xffbe39), Color(rgb: 0xf9952a)], x: 236, y: 30, radius: 229)
-            g.clip(to: face)
-            for (x, y) in [(236.0, 117.0), (338.0, 109.0)] {
-                let shift = yaw * 21 - abs(yaw)*(x-286)*0.17
-                if shut {
-                    line(Path(x-16+shift, y) { $0.q(x+shift, y+12, x+16+shift, y-1) }, 5, Color(rgb: 0x753b16))
-                } else {
-                    var eye = g
-                    eye.clip(to: Path(ellipseIn: CGRect(x: x-25+shift, y: y-22, width: 50, height: 44)))
-                    eye.draw(Dragon.artwork, in: texture.offsetBy(dx: shift, dy: 0))
-                }
-            }
-            let dx = 27*yaw
-            g.clip(to: Path(ellipseIn: CGRect(x: 284+dx, y: 151, width: 26, height: 28)))
-            g.draw(Dragon.artwork, in: texture.offsetBy(dx: dx, dy: 0))
-        } else {
-            g.draw(Dragon.artwork, in: texture)
         }
-        g = saved
+        a.g.translateBy(x: 120+shift, y: 67+rise)
+        a.g.rotate(by: .degrees(tilt))
+        a.g.scaleBy(x: 1-0.1*abs(yaw), y: 1)
+        a.face(d, yaw: yaw)
     }
 
     func arms(up: Double, step: Double) {
@@ -343,19 +360,32 @@ private struct Artist {
             var angle = s*158, palm = false
             switch move {
             case nil:
-                let sway = sin(t * 2 * .pi / 4.7 + s*0.4)
-                hx = 120+s*(65+3*sway); hy = 92-5*s-3*sway
-                ex = 120+s*87; ey = 122-4*s
-                angle = -s*(32+sway*6); palm = true
+                let bounce = sin(4 * .pi * phase)
+                if pose == .celebration {
+                    let high = s > 0 ? expression : expression*0.79
+                    hand(s, x: 120+s*(54+16*high+6*bounce*expression),
+                         y: 161-(s > 0 ? 81 : 62)*high+5*sin(2 * .pi * phase),
+                         ex: 120+s*83, ey: 150-18*high, angle: s*(155-178*high-21*bounce), palm: true)
+                } else {
+                    hand(s, x: 120+s*(63+3*bounce), y: 97-5*s-5*(expression+0.2*bounce),
+                         ex: 120+s*87, ey: 120-3*s, angle: -s*(32+6*bounce), palm: true)
+                }
+                continue
             case .reach:
-                hx = 120+s*(53+15*up+15*sin(up * .pi)); hy = 163-125*up
-                ex = 120+s*(71+21*up); ey = 143-58*up
-                angle = s*(155-175*up); palm = true
-            case .stand:
-                let stretch = min(1,t/1.5) * (1-wave(7)*0.7)
-                hx = 120+s*(53+24*stretch); hy = 160-70*stretch
-                ex = 120+s*84; ey = 143-30*stretch
-                angle = s*(145-134*stretch); palm = true
+                let reach = expression*0.76 + wave(pose.period)*0.24
+                hand(s, x: 120+s*(56+9*reach+11*sin(reach * .pi)), y: 160-131*reach-3*beat*expression,
+                     ex: 120+s*(73+9*reach), ey: 148-61*reach, angle: s*(160-176*reach), palm: true)
+                continue
+            case .march, .stand:
+                let power: Double
+                if move == .stand {
+                    power = s < 0 ? min(1, t/1.5)*(0.65+0.32*expression) : 0.10+0.07*beat
+                } else {
+                    power = s < 0 ? 0.25+0.66*expression+0.13*step : 0.08-0.24*step
+                }
+                hand(s, x: 120+s*(49+16*power), y: 152-106*power, ex: 120+s*(78+7*power),
+                     ey: 145-29*power, angle: 0, fist: true)
+                continue
             case .shrug:
                 y -= up*28; x += s*up*10; ex += s*up*8; ey -= up*32
                 hy -= up*31; hx += s*up*10
@@ -371,9 +401,6 @@ private struct Artist {
                 let swap = tanh(sin(t*0.7)*4)
                 hx = 120+swap*42+9*s; hy = 144+8*s
                 ey = 168; ex = 120+s*31+swap*35; angle = swap*60
-            case .march:
-                hx -= s*23 + 30*step; hy -= 11+17*step*s; ey += 22*step*s
-                angle = s*185+step*62
             case .core, .squeeze, .wall, .squat:
                 hx = 120+s*(19-up*6); hy = move == .squat ? 146 : 158
                 ey = 167; angle = -s*92
@@ -396,7 +423,7 @@ private struct Artist {
         let y = 139 - 35*up
         let x = 129.0
         for s in [-1.0, 1.0] {
-            limb(Path(120+s*37, 128) { $0.q(120+s*74, 169, x+s*21, y+17) }, width: 25)
+            limb(Path(120+s*34, 124) { $0.q(120+s*47, 163, x+s*21, y+17) }, width: 25)
         }
         let straw = Path(x+9, y+11) { $0.line(x+9, y-15); $0.line(x, y-22) }
         line(straw, 6, Color(rgb: 0x914b35))
@@ -412,4 +439,371 @@ private struct Artist {
         oval(x+4, y+21, 2.5, 2.5, .white)
         for s in [-1.0, 1.0] { paw(x: x+s*23, y: y+17, angle: -s*77) }
     }
+}
+
+private extension Artist {
+    enum Mood { case peek, sleepy, happy, sip, effort, wink }
+
+    var mood: Mood {
+        switch pose {
+        case .idle: return .peek
+        case .yawn: return .sleepy
+        case .celebration: return .wink
+        case .activity(let move, _):
+            switch move {
+            case .drink: return .sip
+            case .reach, .open, .shrug, .shoulder, .wrist: return .happy
+            case .march, .stand, .wall, .squat, .core, .push, .knees, .hip: return .effort
+            default: return .peek
+            }
+        }
+    }
+
+    var chocolate: Color { Color(rgb: 0x522408) }
+    func smooth(_ v: Double) -> Double {
+        let x = max(0, min(1, v))
+        return x * x * (3 - 2 * x)
+    }
+    func pulse(_ center: Double, _ half: Double) -> Double {
+        smooth(1 - abs(phase - center) / half)
+    }
+    var expression: Double {
+        let strength: Double
+        switch mood {
+        case .peek: strength = 0.35
+        case .sleepy: strength = 0.84
+        case .happy: strength = 0.85
+        case .sip: strength = 0.69
+        case .effort: strength = 0.65
+        case .wink: strength = 0.60
+        }
+        return smooth((0.5 - 0.5 * cos(2 * Double.pi * phase)) / strength)
+    }
+    var wink: Double { smooth((expression - 0.77) / 0.23) * (1 - pulse(0.575, 0.135)) }
+    var gaze: Double {
+        0.78 * (smooth((phase - 0.09) / 0.06) - smooth((phase - 0.42) / 0.06))
+            - 0.92 * (smooth((phase - 0.42) / 0.06) - smooth((phase - 0.80) / 0.06))
+    }
+    var beat: Double { 0.5 - 0.5 * cos(phase * Double.pi * 4) }
+    func glow(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ color: Color) {
+        var c = g
+        c.translateBy(x: x, y: y)
+        c.scaleBy(x: w, y: h)
+        c.fill(
+            Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)),
+            with: .radialGradient(
+                Gradient(colors: [color, color.opacity(0.48), color.opacity(0)]), center: .zero, startRadius: 0,
+                endRadius: 1))
+    }
+    func ball(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ colors: [Int]) {
+        let shape = Path(ellipseIn: CGRect(x: x - w, y: y - h, width: 2 * w, height: 2 * h))
+        volume(shape, colors.map { Color(rgb: $0) }, x: x - 0.32 * w, y: y - 0.65 * h, radius: 1.75 * max(w, h))
+    }
+    func stroke(_ p: Path, _ w: Double) {
+        var a = self
+        a.g.translateBy(x: 0, y: 1.25)
+        a.line(p, w + 1, Color(rgb: 0xfff28c).opacity(0.72))
+        line(p, w + 0.7, Color(rgb: 0xcd6e11).opacity(0.48))
+        line(p, w, chocolate)
+    }
+
+    func eye(side s: Double, degree d: Double) {
+        var a = self
+        let bias = mood == .peek ? gaze : 0.0
+        let winkEye = mood == .wink && s > 0
+        var close = pulse(0.91, 0.034)
+        if mood == .sleepy { close = 0.35 + 0.65 * smooth(d * 1.20) }
+        if mood == .happy { close = max(close, smooth(d * 1.35)) }
+        if mood == .sip { close = max(close, smooth((d - 0.40) * 1.9)) }
+        if winkEye { close = max(close, wink) }
+        let scrunch = (mood == .happy || winkEye)
+        let x = s * (22.8 - (mood == .effort ? d : 0)) + 1.8 + bias * 1.2
+        let y = -9.0 - s * 0.6 + (mood == .sleepy ? 1.5 * d : 0)
+        a.g.translateBy(x: x, y: y)
+        a.g.rotate(by: .degrees(5 * s))
+        if close < 0.86 {
+            let rx = 11.0 + (mood == .wink ? 0.9 * d : 0)
+            let ry = 10.8 + (mood == .peek ? 0.8 * beat : 0)
+            let gazeX = mood == .peek ? 3.0 * bias : mood == .effort ? -1.7 * d : 0
+            let gazeY = mood == .sip ? 2.3 * d : mood == .peek ? -1 : mood == .sleepy ? 1.3 : 0.05
+            let top = -ry + 1.76 * ry * close - (mood == .effort ? 2 * d : 0)
+            var c = a
+            if close > 0.001 {
+                c.g.clip(
+                    to: Path(-16, top) { p in
+                        p.q(0, top + (scrunch ? -8 : 2.0) * close, 16, top)
+                        p.line(16, 16)
+                        p.line(-16, 16)
+                        p.closeSubpath()
+                    })
+            }
+            if mood == .effort {
+                c.g.clip(
+                    to: Path(-17, -10 + s * 9 * d) { p in
+                        p.line(17, -10 - s * 9 * d)
+                        p.line(17, 16)
+                        p.line(-17, 16)
+                        p.closeSubpath()
+                    })
+            }
+            c.glow(-0.6, -0.6, rx + 4, ry + 4, Color(rgb: 0xb85400).opacity(0.85))
+            c.ball(0, 0, rx + 0.7, ry + 0.7, [0xb85907, 0xdb850d, 0xffed7b])
+            c.ball(0, 0, rx, ry, [0xbdb2a8, 0xfffdfa, 0xfffdfa, 0xe5d1af])
+            c.g.clip(to: Path(ellipseIn: CGRect(x: -rx, y: -ry, width: 2 * rx, height: 2 * ry)))
+            let px = gazeX + 0.45 - 1.6 * s
+            let py = gazeY + 0.35
+            let r = 9.25
+            let iris = Path(ellipseIn: CGRect(x: px - r, y: py - r, width: 2 * r, height: 2 * r))
+            c.g.fill(
+                iris,
+                with: .linearGradient(
+                    Gradient(colors: [Color(rgb: 0x101608), Color(rgb: 0x276005), Color(rgb: 0x9bda20)]),
+                    startPoint: CGPoint(x: px, y: py - 8.8), endPoint: CGPoint(x: px, y: py + 8.8)))
+            c.line(iris, 1.1, Color(rgb: 0x253707))
+            for i in 0..<28 {
+                let f = Double(i) * Double.pi / 14
+                let r0 = i % 2 == 0 ? 7.1 : 7.5
+                c.line(
+                    Path(px + r0 * sin(f), py + r0 * cos(f)) { $0.line(px + 8.5 * sin(f), py + 8.5 * cos(f)) }, 0.42,
+                    Color(rgb: 0xe6ff66).opacity(f < 1 || f > 5 ? 0.6 : 0.2))
+            }
+            c.ball(px, py - 0.4, 6.9, 7.2, [0x293023, 0x0a0904, 0x030701])
+            c.oval(px + 2.25, py - 3.4, 1.86, 1.97, .white)
+            c.oval(px - 3.0, py + 3.6, 0.8, 0.85, .white.opacity(0.85))
+            if close > 0.18 {
+                a.line(Path(-9, top + 0.9) { $0.q(0, top + close, 9, top + 0.9) }, 1.65, chocolate.opacity(0.85))
+            }
+        } else if winkEye {
+            a.stroke(
+                Path(9, -6) {
+                    $0.q(-1, -3, -8, 2)
+                    $0.q(0, 2, 9, 5)
+                }, 3.0)
+        } else if scrunch {
+            a.stroke(Path(-9, 3) { $0.c(-6, -6, 4, -9, 9, 2) }, 3.3)
+        } else {
+            a.stroke(Path(-9, 0) { $0.c(-5, 6, 4, 6, 9, 0) }, 3.0)
+        }
+        var brow: Path?
+        switch mood {
+        case .peek:
+            if s * bias > 0.02 { brow = Path(-5, -15 - 2 * abs(bias)) { $0.q(1, -19 - 2 * abs(bias), 6, -16) } }
+        case .sleepy: brow = Path(-5 * s, -15 + 2 * d) { $0.q(0, -12 + 2 * d, 6 * s, -11 + 2 * d) }
+        case .happy: brow = Path(-4, -13) { $0.q(1, -17, 6, -13) }
+        case .sip: if d > 0.6 { brow = Path(-4, -13) { $0.q(1, -16, 5, -13) } }
+        case .effort: brow = Path(-10 * s, -9 + 3 * d) { $0.q(0, -11, 11 * s, -13 - 5 * d) }
+        case .wink: if winkEye { brow = Path(-4, -12) { $0.q(0, -17, 6, -14) } }
+        }
+        if let brow {
+            a.line(
+                brow, mood == .effort ? 3.3 : 2.3,
+                Color(rgb: mood == .effort ? 0x71300a : 0xa9580a).opacity(mood == .effort ? 0.96 : max(0.05, 0.8 * d))
+            )
+        }
+    }
+    func smile(_ width: Double, _ h: Double, _ lip: Double, teeth: Bool = false) {
+        let w = width / 2
+        let shape = Path(-w, 0) { p in
+            p.c(-w - 1.1, -2.2, -w * 0.54, lip, w * 0.05, lip)
+            p.c(w * 0.56, lip, w + 1, -2.0, w, 0)
+            p.c(0.85 * w, h * 0.72, 0.55 * w, h, 0, h)
+            p.c(-0.55 * w, h, -0.85 * w, h * 0.68, -w, 0)
+        }
+        var a = self
+        a.g.translateBy(x: 0, y: 1.5)
+        a.line(shape, 1.9, Color(rgb: 0xffed70))
+        volume(shape, [Color(rgb: 0x350d0a), Color(rgb: 0x671412), Color(rgb: 0xaa3630)], x: 0, y: 0, radius: h + 2)
+        a = self
+        a.g.clip(to: shape)
+        if teeth {
+            a.ball(0, 0, w * 1.52, h * 0.85, [0xf5c8a0, 0xfff8dd, 0xffffff])
+        } else {
+            a.ball(0.12 * w, h + 0.75, w * 0.91, h * 0.53, [0xff9191, 0xff595e, 0xdc3034])
+            a.oval(-0.20 * w, h * 0.68, 1.45, 0.68, Color(rgb: 0xffb19d).opacity(0.9))
+        }
+        line(shape, 1.75, chocolate)
+    }
+    func mouth(_ d: Double) {
+        var a = self
+        let mx = 2.8 + (mood == .peek ? gaze * 2.5 : 0)
+        a.g.translateBy(x: mx, y: 9.5)
+        switch mood {
+        case .peek:
+            a.stroke(Path(-7, 0) { $0.c(-4, 2.6 + 2 * d, 4, 3.8 + d, 8, -2.1 * d) }, 2.5)
+        case .sleepy:
+            let w = 4.0 + 4.3 * d
+            let h = 3.1 + d * 9.6
+            let p = Path(ellipseIn: CGRect(x: -w, y: 3 - h, width: w * 2, height: h * 2))
+            a.volume(p, [Color(rgb: 0x260e03), Color(rgb: 0x691f17)], x: -2, y: -4, radius: h + 6)
+            a.g.clip(to: p)
+            a.ball(0, 4 + h, w * 1.12, h * 0.7, [0xff8a70, 0xe44543])
+            a.line(p, 2.6, chocolate)
+        case .happy: a.smile(13 + 13 * d, 6 + 13 * d, 1.7 + 0.7 * d)
+        case .sip:
+            a.g.translateBy(x: 5.6, y: 4)
+            if d < 0.78 {
+                a.ball(0, 0, 3.2, 3.7, [0x471500, 0x823311])
+            } else {
+                a.stroke(
+                    Path(-4.6, 0) {
+                        $0.q(-2.6, 3.0, 0, 0)
+                        $0.q(2.6, 3, 4.6, 0)
+                    }, 2.1)
+            }
+        case .effort:
+            a.g.rotate(by: .degrees(-6))
+            a.smile(15 + 10 * d, 6 + 6 * d, 2, teeth: true)
+        case .wink:
+            a.g.rotate(by: .degrees(-6))
+            a.smile(14 + 8 * d, 7 + 8 * d, 2.0)
+        }
+    }
+    func face(_ d: Double, yaw: Double) {
+        var a = self
+        let widen = mood == .sip ? 3.2 * d * (0.4 + 0.38 * sin(phase * Double.pi * 8) + 0.25 * beat) : 0
+        let head = Path(-1, -53) { p in
+            p.c(-39, -53, -54, -30, -52.5, 6)
+            p.c(-52.5 - widen, 38, -29, 53, -0.3, 53)
+            p.c(32, 53, 54 + widen, 35, 52.5, 6.5)
+            p.c(50.5, -29, 36, -52.8, -1, -53)
+        }
+        a.glow(0, 42, 51, 20, Color(rgb: 0xc94c04).opacity(0.54))
+        a.volume(
+            head,
+            [
+                Color(rgb: 0xfff6a1), Color(rgb: 0xffe75b), Color(rgb: 0xffd347), Color(rgb: 0xffc335),
+                Color(rgb: 0xffac2c), Color(rgb: 0xf28118),
+            ], x: -15, y: -45, radius: 108)
+        a.g.clip(to: head)
+        a.glow(-38, -23, 24, 46, Color(rgb: 0xfff6b5).opacity(0.46))
+        a.glow(0, 8, 51, 50, Color(rgb: 0xffdf62).opacity(0.88))
+        a.glow(1, -55, 39, 7, Color(rgb: 0xfffbc6).opacity(0.72))
+        a.glow(-38, -30, 7, 10, Color(rgb: 0xfffada).opacity(0.23))
+        a.glow(-32, -37, 10, 7, Color(rgb: 0xfffada).opacity(0.26))
+        a.glow(7, 42, 35, 12, Color(rgb: 0xffe66a).opacity(0.3))
+        a.glow(-30, 31, 31, 20, Color(rgb: 0xffda50).opacity(0.46))
+        a.g.translateBy(x: 11 * yaw, y: 0)
+        a.g.scaleBy(x: 1 - 0.17 * abs(yaw), y: 1)
+        for s in [-1.0, 1.0] {
+            let x = 1.4 + s * (32.5 + 0.5 * widen)
+            let y = 6.8 - s * 0.6 + (mood == .sleepy ? 3 : 0)
+            let r = 12 + 2.7 * d
+            a.glow(x, y, r, 8, Color(rgb: 0xff632d).opacity(mood == .effort ? 0.47 : 0.68))
+            a.oval(x, y + 0.4, 6 + d * 0.45, 2.95, Color(rgb: 0xff7946).opacity(0.42))
+            a.oval(x - 2.25, y - 0.76, 1.6, 0.8, Color(rgb: 0xffefc3).opacity(0.75))
+            a.eye(side: s, degree: d)
+        }
+        a.mouth(d)
+    }
+    func sparkle(_ x: Double, _ y: Double, _ radius: Double, _ fill: Int) {
+        var a = self
+        a.g.translateBy(x: x, y: y)
+        a.g.scaleBy(x: radius, y: radius)
+        let p = Path(0, -1) { p in
+            p.c(0.1, -1, 0.12, -0.34, 0.33, -0.19)
+            p.c(0.62, -0.01, 0.8, -0.1, 0.8, 0)
+            p.c(0.8, 0.16, 0.16, 0.02, 0.08, 0.83)
+            p.q(0, 1.18, -0.08, 0.83)
+            p.c(-0.18, 0.04, -0.8, 0.16, -0.8, 0)
+            p.c(-0.8, -0.12, -0.2, 0.02, -0.06, -0.9)
+            p.q(-0.04, -1, 0, -1)
+        }
+        a.line(p, 0.23, .white)
+        a.g.fill(p, with: .color(Color(rgb: fill)))
+    }
+    func heart(_ x: Double, _ y: Double, _ r: Double, _ angle: Double) {
+        var a = self
+        a.g.translateBy(x: x, y: y)
+        a.g.rotate(by: .degrees(angle))
+        a.g.scaleBy(x: r, y: r)
+        let p = Path(0, 0.97) { p in
+            p.c(-0.15, 0.91, -1, 0.17, -1, -0.32)
+            p.c(-1, -0.94, -0.31, -1.13, 0, -0.59)
+            p.c(0.34, -1.13, 1, -0.95, 1, -0.32)
+            p.c(1, 0.13, 0.17, 0.87, 0, 0.97)
+        }
+        a.line(p, 0.22, .white)
+        a.volume(
+            p, [Color(rgb: 0xff98a3), Color(rgb: 0xff536d), Color(rgb: 0xe83253)], x: -0.55, y: -0.66, radius: 1.44)
+        a.oval(-0.52, -0.54, 0.20, 0.12, .white.opacity(0.90))
+    }
+    func marks(_ d: Double) {
+        var a = self
+        switch mood {
+        case .peek:
+            let dir = gaze < 0 ? -1.0 : 1
+            a.g.opacity = abs(gaze)
+            a.sparkle(120 + dir * 68, 38, 9, 0xf7ae18)
+            a.sparkle(120 + dir * 80, 52, 5, 0xffc742)
+        case .sleepy:
+            for i in 0..<3 {
+                let u = (phase * 2 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
+                var z = self
+                z.g.opacity = sin(u * Double.pi) * d
+                z.g.translateBy(x: 173 + u * 25, y: 59 - u * 48)
+                z.g.rotate(by: .degrees(10 - 26 * u))
+                let s = 3.3 + 3 * u
+                let zig = Path(-s, -s) {
+                    $0.line(s, -s)
+                    $0.line(-s, s)
+                    $0.line(s, s)
+                }
+                z.line(zig, 4.8, .white)
+                z.line(zig, 2.8, Color(rgb: 0x7962ae))
+            }
+        case .happy:
+            a.g.opacity = smooth((d - 0.60) * 2.5)
+            a.sparkle(47, 85 + beat * 5, 8.4 + 1.9 * beat, 0xffae17)
+            a.sparkle(188, 103 + beat * 3, 10 - 2 * beat, 0xffb01c)
+            a.sparkle(199, 93 - 4 * beat, 4.2, 0xffb328)
+        case .sip:
+            for i in 0..<3 {
+                let u = (2 * phase + Double(i) * 0.33).truncatingRemainder(dividingBy: 1)
+                var b = self
+                b.g.opacity = sin(u * Double.pi) * d
+                let x = 187 + 6 * sin(u * 2 * Double.pi)
+                let y = 106 - 80 * u
+                let r = 4 + u * 3.2
+                b.ball(x, y, r, r, [0xffffff, 0x9aeaff, 0x47b8e5])
+                b.oval(x - 1.6, y - 2, 1.7, 1.5, .white)
+            }
+        case .effort:
+            let drops = Path(170, 33) { p in
+                p.c(171, 33, 180, 46, 178, 51)
+                p.c(175, 61, 160, 56, 163, 47)
+                p.c(164, 43, 169, 33, 170, 33)
+            }
+            a.g.opacity = d
+            a.g.translateBy(x: 0, y: 7 * beat)
+            a.line(drops, 2.4, .white)
+            a.volume(drops, [.white, Color(rgb: 0x8ce7ff), Color(rgb: 0x37a0df)], x: 167, y: 39, radius: 16)
+            a.oval(167, 47, 1.5, 2.8, .white.opacity(0.87))
+        case .wink:
+            a.g.opacity = d
+            a.heart(184, 32 - 6 * beat, 10 + beat * 2, 14)
+            a.heart(198, 53 - 5 * beat, 6.6 - beat * 0.4, 24)
+            a.sparkle(52, 55 + beat * 4, 7 + 2 * beat, 0xffac13)
+        }
+    }
+    func hand(
+        _ s: Double, x: Double, y: Double, ex: Double, ey: Double, angle: Double, palm: Bool = false,
+        fist: Bool = false
+    ) {
+        let h = Path(120 + s * 36, 125) { $0.q(ex, ey, x, y) }
+        limb(h, width: 27)
+        if fist {
+            ball(x, y, 15, 15, [0xffee89, 0xffc742, 0xfc941e])
+            for j in -1...1 {
+                let k = Double(j)
+                let u = x + 6 * k
+                let v = y - 8 + abs(k) * 2
+                ball(u, v, 5, 5, [0xffea71, 0xffc638, 0xf9a427])
+                ball(u, v - 2.3, 2.35, 2, [0xca8242, 0x833e14])
+            }
+            ball(x - s * 8, y, 6, 6, [0xffe775, 0xffbc3b, 0xff9b21])
+        } else {
+            paw(x: x, y: y, angle: angle, palm: palm)
+        }
+    }
+
 }

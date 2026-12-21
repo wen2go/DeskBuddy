@@ -4,13 +4,19 @@
 
 **[下载 macOS 通用版](https://github.com/wen2go/DeskBuddy/releases/latest/download/DeskBuddy-macOS-universal.zip)** · [首次打不开](#首次打开被拦截怎么办) · [版本记录](https://github.com/wen2go/DeskBuddy/releases) · [查看全部动作](动作一览.png)
 
-![奶龙待机、伸懒腰、喝水和站立的动画预览](动作预览.gif)
+![奶龙偷瞄、打哈欠、伸展、喝水、踏步和打卡的动画预览](动作预览.gif)
+
+### 六种表情
+
+待机时奶龙会歪头偷瞄。自动运动和站立提醒前 3 秒，它会先捂嘴打个哈欠。伸懒腰时眯眼笑，喝水时鼓起脸颊，起身时握拳加油。点「完成」或「喝好啦」后，它会眨眼送你一颗爱心。
+
+![六种表情的近景动图](表情预览.gif)
 
 ## 安装
 
 支持 macOS 13 及以上版本，Apple 芯片和 Intel Mac 使用同一个安装包。
 
-1. 下载并解压 `DeskBuddy-macOS-universal.zip`，把「工位搭子.app」拖进「应用程序」。
+1. 下载并解压 `DeskBuddy-macOS-universal.zip`，把「工位搭子.app」拖进「应用程序」。更新时先从菜单栏的爪印菜单退出旧版，再替换应用。原有偏好和当日完成次数会保留。
 2. 双击打开，点「提醒计划」中的播放按钮试一次。关掉面板后仍会提醒，点菜单栏的爪印可以重新打开。
 
 ### 首次打开被拦截怎么办

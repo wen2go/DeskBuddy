@@ -5,7 +5,7 @@ import Combine
 private struct Pet: View {
     @ObservedObject var model: Reminders
     var body: some View {
-        LiveDragon(session: model.active)
+        LiveDragon(pose: model.pose)
             .shadow(color: .black.opacity(0.14), radius: 2, y: 2)
             .padding(2)
     }

@@ -103,8 +103,8 @@ private struct Meadow: View {
             .foregroundStyle(forest).padding(.leading, 23)
             Spacer(minLength: 0)
             Group {
-                if let snapshotTime { Dragon(move: model.active?.move, time: snapshotTime) }
-                else { LiveDragon(session: model.active) }
+                if let snapshotTime { Dragon(pose: model.pose, time: snapshotTime) }
+                else { LiveDragon(pose: model.pose) }
             }.frame(width: 156, height: 156).padding(.trailing, 28)
         }
         .frame(height: 164)
@@ -237,7 +237,7 @@ struct Dashboard: View {
                     ForEach(Move.exercises.filter { $0.seated == seated }, id: \.self) { move in
                         Button { model.start(move) } label: {
                             HStack(spacing: 10) {
-                                Dragon(move: move, time: 1.4).frame(width: 55, height: 55)
+                                Dragon(pose: .activity(move), time: 1.4).frame(width: 55, height: 55)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(move.rawValue + "   ·   \(move.duration) 秒").font(.system(size: 14, weight: .semibold))
                                     Text(move.tip).foregroundStyle(slate).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
