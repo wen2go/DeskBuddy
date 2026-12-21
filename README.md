@@ -2,7 +2,7 @@
 
 一只住在 Mac 菜单栏里的桌宠。坐久了，奶龙会跳出来带你伸个懒腰、喝口水，或起来站一会儿。开会时可以暂停，平时也能让它只在提醒时出现。
 
-**[下载 macOS 通用版](https://github.com/wen2go/DeskBuddy/releases/latest/download/DeskBuddy-macOS-universal.zip)** · [版本记录](https://github.com/wen2go/DeskBuddy/releases) · [查看全部动作](动作一览.png)
+**[下载 macOS 通用版](https://github.com/wen2go/DeskBuddy/releases/latest/download/DeskBuddy-macOS-universal.zip)** · [首次打不开](#首次打开被拦截怎么办) · [版本记录](https://github.com/wen2go/DeskBuddy/releases) · [查看全部动作](动作一览.png)
 
 ![奶龙待机、伸懒腰、喝水和站立的动画预览](动作预览.gif)
 
@@ -13,7 +13,32 @@
 1. 下载并解压 `DeskBuddy-macOS-universal.zip`，把「工位搭子.app」拖进「应用程序」。
 2. 双击打开，点「提醒计划」中的播放按钮试一次。关掉面板后仍会提醒，点菜单栏的爪印可以重新打开。
 
-发布包使用本机临时签名，未经 Apple 公证。若 macOS 阻止打开，可以[从源码构建](#本地构建)。
+### 首次打开被拦截怎么办
+
+工位搭子使用本机临时签名，尚未经过 Apple 公证。如果 macOS 提示**无法验证开发者**或**无法检查是否包含恶意软件**，请先确认安装包来自[本仓库的 Releases](https://github.com/wen2go/DeskBuddy/releases)，并核对下载文件。只有在信任来源且确认文件未被修改时，才按以下步骤操作。
+
+1. 在「应用程序」里双击「工位搭子」，看到上述提示后关闭弹窗，保留 App。
+2. 在 **1 小时内**打开苹果菜单 →「系统设置」→「隐私与安全性」，向下滚动到「安全性」。
+3. 找到「工位搭子」对应的提示，点「仍要打开」。再次确认应用名称，按提示验证身份并点「打开」。以后通常可以直接双击启动。
+
+**找不到按钮？** 再双击一次 App，随即回到「隐私与安全性」查看。公司管理的 Mac 可能限制此操作，请联系管理员。
+
+**如果提示「已损坏」「将损坏你的电脑」或检测到恶意软件，请停止打开。** 不要关闭系统安全保护。若下载文件损坏，请从 Releases 重新下载并核对校验值。详见 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
+
+<details>
+<summary>如何核对下载的 ZIP 文件</summary>
+
+如果 ZIP 保存在默认的「下载」文件夹，在「终端」运行
+
+```sh
+shasum -a 256 "$HOME/Downloads/DeskBuddy-macOS-universal.zip"
+```
+
+将输出开头的 64 个字符与对应版本发布页「下载校验」中的 SHA-256 比对。不一致就不要打开。校验值一致只能说明文件与发布包相同，不能保证软件安全。
+
+</details>
+
+如果更愿意自行检查和编译代码，可以[从源码构建](#本地构建)。
 
 ## 提醒计划
 
