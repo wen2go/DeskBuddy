@@ -70,7 +70,8 @@ class Checks {
             Check(pe.PEHeaders.CoffHeader.Machine==Machine.Amd64,"x64");
             var md=pe.GetMetadataReader();
             var files=md.ManifestResources.Select(h=>md.GetString(md.GetManifestResource(h).Name)).ToArray();
-            foreach(var path in Directory.GetFiles(root)) Check(files.Contains(Path.GetFileName(path)),"asset "+path);
+            var expected=Directory.GetFiles(root).Select(Path.GetFileName);
+            Check(files.Order().SequenceEqual(expected.Order()),"embedded assets must match the current catalog directory");
             Console.WriteLine($"Windows engine PASS, {files.Length} embedded assets, {lifts} lifts, all 22 moves.");
         }
     }

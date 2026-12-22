@@ -6,11 +6,13 @@
 
 适用于装有 [.NET Framework 4.8](https://dotnet.microsoft.com/download/dotnet-framework/net48) 或更高版本的 Windows 10 / 11 x64。
 
-1. 将 `DeskBuddy-1.6.2-Windows-x64.zip` 整包解压到一个目录，保留同目录的 `DeskBuddy.exe.config`，双击 `DeskBuddy.exe`。
+1. 选择一种方式安装。升级或从 ZIP 切换到 MSI 前，请先右键托盘图标，选「退出工位搭子」。
+   - **MSI 安装版** 先核对同名 `.msi.sha256` 文件，再双击 MSI。仅安装到当前用户的 `%LOCALAPPDATA%\Programs\DeskBuddy`，不设置开机启动。安装后，从桌面或开始菜单打开「工位搭子」。可在「设置 → 应用」中搜索 DeskBuddy 卸载。卸载时保留个人设置和记录。
+   - **ZIP 免安装版** 将 `DeskBuddy-1.6.2-Windows-x64.zip` 整包解压到一个目录，保留同目录的 `DeskBuddy.exe.config`，双击 `DeskBuddy.exe`。
 2. 关闭主面板后，程序留在系统托盘。拖动奶龙换位置，单击奶龙或托盘图标打开面板。右键托盘图标可以找回奶龙或完全退出。
 3. 在「提醒计划」可将待机奶龙缩至 25%，也可关闭「显示」，只在提醒时出现。设置保存在 `%LOCALAPPDATA%\DeskBuddy\settings.json`。
 
-此试用包没有代码签名，Windows 可能提示未知发布者。请先核实来源和校验值，或自行从源代码构建。
+当前 MSI 和 EXE 没有 Windows 代码签名。可在 PowerShell 中运行 `Get-FileHash .\DeskBuddy-1.6.2-Windows-x64.msi -Algorithm SHA256` 并逐位核对。若安全软件报告具体威胁，请停止运行，保留告警详情，不要关闭防护或添加排除项。
 
 ## 鸿蒙电脑
 
@@ -41,6 +43,22 @@
 dotnet build Windows/DeskBuddy.csproj -c Release
 dotnet run --project Tests/Windows -c Release
 ```
+
+### 构建 Windows 安装包
+
+在 Ubuntu 或 WSL 中，请使用 [main 分支源码](https://github.com/wen2go/DeskBuddy/tree/main) 运行上面的编译和测试，再在同一目录执行以下命令。原 v1.6.2 源码压缩包中尚无 MSI 打包脚本。
+
+```sh
+sudo apt-get install python3 wixl msitools
+python3 Tools/package-windows.py
+(cd dist && sha256sum -c DeskBuddy-*-Windows-x64.msi.sha256)
+```
+
+脚本从 Windows 工程读取版本，生成独立的 x64 MSI 和 SHA-256 文件。它会回读中文名称和快捷方式，解包核对 EXE、配置与许可证。发布更新时递增 `Windows/DeskBuddy.csproj` 中的版本号，保持安装器的 UpgradeCode 不变。
+
+也可以从 GitHub Actions 手动运行 [Windows MSI 工作流](.github/workflows/windows-msi.yml)。运行成功后，下载 `DeskBuddy-Windows-x64` 产物并解压，里面是未签名的 MSI 和配套校验文件。工作流不会自动发布 Release。
+
+### 构建鸿蒙版
 
 在已配置华为 Command Line Tools、SDK 和 JDK 17 的环境下构建鸿蒙版。第一条命令用 Node.js 24 或更新版本独立检查跟练计时和提醒计划。
 

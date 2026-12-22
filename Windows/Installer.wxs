@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="$(var.ProductId)" Language="2052" Codepage="936" Name="DeskBuddy"
+           Version="$(var.Version)" Manufacturer="wen2go" UpgradeCode="20ACE1B9-C05D-480F-B51E-B6F8D393E770">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" SummaryCodepage="936" />
+    <Media Id="1" Cabinet="DeskBuddy.cab" EmbedCab="yes" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of DeskBuddy is installed." />
+    <Icon Id="DeskBuddy.ico" SourceFile="DeskBuddy.ico" />
+    <Property Id="ARPPRODUCTICON" Value="DeskBuddy.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/wen2go/DeskBuddy" />
+    <Property Id="NETRELEASE">
+      <RegistrySearch Id="NetRelease" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full"
+                      Name="Release" Type="raw" Win64="no" />
+    </Property>
+    <Condition Message="Install .NET Framework 4.8 or later first.">Installed OR NETRELEASE &gt;= "#528040"</Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="DeskBuddy">
+            <Component Id="Application" Guid="1B03C632-F86C-4230-BDFD-947D8E1BD5B8" Win64="yes">
+              <RegistryValue Id="InstallMarker" Root="HKCU" Key="Software\wen2go\DeskBuddy"
+                             Name="Version" Value="[ProductVersion]" Type="string" KeyPath="yes" />
+              <File Id="DeskBuddyExe" Source="DeskBuddy.exe" />
+              <File Id="DeskBuddyConfig" Source="DeskBuddy.exe.config" />
+              <File Id="License" Source="LICENSE" />
+              <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="DeskBuddy"
+                        Target="[INSTALLDIR]DeskBuddy.exe" WorkingDirectory="INSTALLDIR" />
+              <Shortcut Id="Desktop" Directory="DesktopFolder" Name="DeskBuddy"
+                        Target="[INSTALLDIR]DeskBuddy.exe" WorkingDirectory="INSTALLDIR" />
+              <RemoveFolder Id="AppFolder" On="uninstall" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Title="DeskBuddy" Level="1">
+      <ComponentRef Id="Application" />
+    </Feature>
+  </Product>
+</Wix>

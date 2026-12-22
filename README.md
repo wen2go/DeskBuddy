@@ -7,7 +7,7 @@
 | 平台 | v1.6.2 下载 | 安装前请看 |
 | --- | --- | --- |
 | macOS 13 及以上 · Apple 芯片 / Intel | [Mac 通用版 ZIP](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-macOS-universal.zip) | [安装](#macos) · [首次打开被拦截](#首次打开被拦截怎么办) |
-| Windows 10 / 11 x64 | [Windows 免安装 ZIP](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-1.6.2-Windows-x64.zip) | [需要 .NET Framework 4.8 或更高版本](#windows-x64) |
+| Windows 10 / 11 x64 | [MSI 安装版](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-1.6.2-Windows-x64.msi) · [ZIP 免安装版](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-1.6.2-Windows-x64.zip) | [安装与卸载](#windows-x64) · 两种版本均未签名 |
 | 鸿蒙电脑 HarmonyOS 5.1+ · API 18 | [完整源码 ZIP](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-1.6.2-Source.zip) · [未签名 HAP](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-1.6.2-HarmonyOS-PC-unsigned.hap) | **HAP 无法直接安装**，请[配置调试签名](#鸿蒙电脑) |
 
 Windows 和鸿蒙电脑版供试用，已通过构建与提醒逻辑测试，尚未在目标设备实测窗口表现和 CPU 占用。下方动图展示 macOS 版，其他平台的窗口和控件有所不同。
@@ -51,11 +51,14 @@ Windows 和鸿蒙电脑版供试用，已通过构建与提醒逻辑测试，尚
 
 ### Windows x64
 
-1. 下载 `DeskBuddy-1.6.2-Windows-x64.zip`，右键选「全部解压」。保留同一目录下的 `DeskBuddy.exe` 和 `DeskBuddy.exe.config`，双击 EXE 启动。若提示缺少运行环境，请安装微软的 [.NET Framework 4.8 运行时](https://dotnet.microsoft.com/zh-cn/download/dotnet-framework/net48)。
-2. 关闭面板后，桌宠和提醒会继续运行。单击奶龙或系统托盘图标可重新打开面板。找不到奶龙时，右键托盘图标选「找回奶龙」。
-3. 更新前右键托盘图标，选「退出工位搭子」，再解压新版。设置保存在 `%LOCALAPPDATA%\DeskBuddy\settings.json`。
+适用于 Windows 10 / 11 x64，需要 [.NET Framework 4.8 或更高版本](https://dotnet.microsoft.com/zh-cn/download/dotnet-framework/net48)。更新或切换安装方式前，右键托盘图标选「退出工位搭子」。
 
-**Windows 版未签名**，可能提示未知发布者或被 SmartScreen 拦截。请先核实来源并[校验文件](#下载校验)。如果系统报告威胁、公司策略禁止运行或无法确认来源，请停止运行，不要关闭安全防护。参阅[微软应用保护说明](https://support.microsoft.com/zh-cn/windows/security/windows-security/app-browser-control-in-the-windows-security-app)。
+- **[MSI 安装版](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-1.6.2-Windows-x64.msi)**　下载并核对[MSI 校验文件](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-1.6.2-Windows-x64.msi.sha256)，双击 `DeskBuddy-1.6.2-Windows-x64.msi`。程序仅安装到当前用户的 `%LOCALAPPDATA%\Programs\DeskBuddy`。从桌面或开始菜单打开「工位搭子」，在「设置 → 应用」中搜索 DeskBuddy 即可卸载。
+- **[ZIP 免安装版](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-1.6.2-Windows-x64.zip)**　右键 ZIP 选「全部解压」。保留同一目录下的 `DeskBuddy.exe` 和 `DeskBuddy.exe.config`，双击 EXE 启动。
+
+两种方式共用 `%LOCALAPPDATA%\DeskBuddy\settings.json`，切换、升级和卸载 MSI 均保留提醒计划和打卡记录。关闭面板后仍会提醒，单击托盘图标可重新打开。找不到奶龙时，右键托盘图标选「找回奶龙」。
+
+**MSI 和 EXE 均未签名**，Windows 可能提示「未知发布者」或显示 SmartScreen 警告。请先确认来源并[校验文件](#下载校验)。如果安全软件报告具体威胁、公司策略禁止运行或无法确认来源，请停止运行，不要关闭防护或添加排除项。参阅[微软应用保护说明](https://support.microsoft.com/zh-cn/windows/security/windows-security/app-browser-control-in-the-windows-security-app)。
 
 ### 鸿蒙电脑
 
@@ -68,11 +71,14 @@ Windows 和鸿蒙电脑版供试用，已通过构建与提醒逻辑测试，尚
 
 ## 下载校验
 
-在下载文件所在目录运行相应命令，将结果与 [SHA256SUMS.txt](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/SHA256SUMS.txt) 中同名文件的 SHA-256 比较。若不一致，请勿打开。校验通过只表示文件与发布包一致。
+在下载目录运行对应命令，核对 SHA-256。Windows MSI 请查看独立的[MSI 校验文件](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/DeskBuddy-1.6.2-Windows-x64.msi.sha256)，ZIP 和 HAP 请查看 [SHA256SUMS.txt](https://github.com/wen2go/DeskBuddy/releases/download/v1.6.2/SHA256SUMS.txt) 中的同名文件。若不一致，请勿打开。校验通过只表示文件与发布包一致。
 
 **Windows PowerShell** 可使用 [Get-FileHash](https://learn.microsoft.com/zh-cn/powershell/module/microsoft.powershell.utility/get-filehash)。
 
 ```powershell
+# 安装版
+Get-FileHash .\DeskBuddy-1.6.2-Windows-x64.msi -Algorithm SHA256
+# 免安装版
 Get-FileHash .\DeskBuddy-1.6.2-Windows-x64.zip -Algorithm SHA256
 ```
 
@@ -134,7 +140,7 @@ Windows 使用 WPF，鸿蒙电脑使用 ArkUI。三个版本安装后都可离�
 
 ## 本地构建
 
-Windows 和鸿蒙电脑请查看[构建与测试命令](PORTS.md#开发与验证)。两个工程共用的动画资源已包含在仓库和三端完整源码包中。
+打包 Windows MSI 请使用 [main 分支的打包脚本](PORTS.md#构建-windows-安装包)。Windows 和鸿蒙电脑请查看[构建与测试命令](PORTS.md#开发与验证)。两个工程共用的动画资源已包含在仓库和三端完整源码包中。
 
 在 Mac 上安装 Xcode 或带 macOS SDK 的 Command Line Tools，然后运行
 
